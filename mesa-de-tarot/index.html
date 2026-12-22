@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mesa de tarot 3D</title>
+<meta name="claude:search" content="Protótipo de uma mesa de tarot em 3D da Astrológica. A pessoa embaralha, passa o dedo pelo leque, escolhe três cartas Rider-Waite e vira cada uma sobre um tecido de veludo, à luz de velas.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturCook:wght@700&family=Permanent+Marker&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#0b080e;color:#F4ECE6;font:16px/1.5 "JetBrains Mono",monospace;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+header{position:fixed;inset:0 0 auto;padding:16px 18px 40px;background:linear-gradient(#0b080e99,#0b080e00);text-shadow:0 1px 3px #000,0 0 14px #000;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+h1{margin:0;font:700 clamp(30px,6vw,46px)/1 "UnifrakturCook",serif}
+#dica{margin:6px 0 0;font:400 clamp(17px,3vw,22px)/1.25 "Permanent Marker",cursive;color:#A9C46C}
+button{font:600 15px/1 "JetBrains Mono",monospace;min-height:46px;padding:0 20px;border:2px solid #C58BF2;background:#C58BF2;color:#15111A;cursor:pointer}
+button.b{background:#15111acc;color:#F4ECE6;border-color:#A9C46C}
+button:focus-visible{outline:3px solid #F4ECE6;outline-offset:2px}
+button[hidden],section[hidden]{display:none}
+#som{pointer-events:auto;min-width:46px;padding:0 12px;font-size:13px;background:#15111acc;color:#F4ECE6;border-color:#F4ECE655}
+footer{position:fixed;inset:auto 0 0;padding:0 16px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}
+footer button,footer section{pointer-events:auto}
+#acoes{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#leitura{width:min(620px,100%);max-height:36vh;overflow:auto;background:#F3EDE6;color:#15111A;padding:16px 18px;box-shadow:0 18px 50px #000a}
+#leitura h2{margin:0;font:700 30px/1.05 "UnifrakturCook",serif}
+#leitura small{color:#5E7A2A;font-size:13px;font-weight:600}
+#leitura p{margin:8px 0 0;font-size:15px}
+#carga{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0b080e;transition:opacity .8s;padding:24px}
+#carga b{font:700 38px/1 "UnifrakturCook",serif}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Mesa de tarot em 3D"></canvas>
+<header><div><h1>Mesa de tarot</h1><p id="dica" aria-live="polite">pense numa pergunta e embaralhe</p></div><button id="som" aria-pressed="true">som</button></header>
+<footer>
+<section id="leitura" hidden aria-live="polite"><small></small><h2></h2><p></p></section>
+<div id="acoes"><button id="ir">Embaralhar</button><button id="auto" class="b" hidden>Escolher por mim</button></div>
+</footer>
+<div id="carga"><b>acendendo as velas</b><span id="pct">0%</span></div>
+<script type="module">
+import * as T from 'three'
+
+const $ = (id) => document.getElementById(id)
+const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches
+const CASAS = ['O que ficou', 'O que está vivo', 'O próximo passo']
+const W = 1, H = 1.72, E = 0.012, PI = Math.PI
+
+let R
+try {
+  R = new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' })
+} catch {
+  $('carga').textContent = 'Este aparelho não abre cenas em 3D.'
+  throw new Error('sem webgl')
+}
+R.shadowMap.enabled = true
+R.shadowMap.type = T.PCFSoftShadowMap
+R.toneMapping = T.NeutralToneMapping
+R.toneMappingExposure = 1.3
+
+const cena = new T.Scene()
+cena.background = new T.Color('#0b080e')
+cena.fog = new T.Fog('#0b080e', 9, 21)
+const cam = new T.PerspectiveCamera(38, 1, 0.1, 60)
+
+const acaso = (a, b) => a + Math.random() * (b - a)
+const tela = (w, h, f) => {
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  f(c.getContext('2d'), w, h)
+  const t = new T.CanvasTexture(c)
+  t.colorSpace = T.SRGBColorSpace
+  t.anisotropy = 8
+  return t
+}
+const grao = (g, w, h, n, cor) => {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = cor(Math.random())
+    g.fillRect(Math.random() * w, Math.random() * h, 1.5, 1.5)
+  }
+}
+
+const reflexo = new T.Scene()
+;[['#ffb46b', 9, [-4, 2, 1]], ['#ffb46b', 7, [4, 2, 0]], ['#8a5cc9', 3, [0, 5, -4]], ['#2a2036', 1, [0, -3, 0]]].forEach(([cor, f, p]) => {
+  const m = new T.Mesh(new T.BoxGeometry(2, 2, 2), new T.MeshBasicMaterial({ color: new T.Color(cor).multiplyScalar(f) }))
+  m.position.set(...p)
+  reflexo.add(m)
+})
+const pm = new T.PMREMGenerator(R)
+cena.environment = pm.fromScene(reflexo, 0.05).texture
+cena.environmentIntensity = 0.35
+
+const madeira = tela(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#2a1812'
+  g.fillRect(0, 0, w, h)
+  for (let i = 0; i < 420; i++) {
+    g.strokeStyle = `rgba(${i % 3 ? '12,6,4' : '110,66,40'},${acaso(0.05, 0.22)})`
+    g.lineWidth = acaso(0.5, 3)
+    const y = Math.random() * h, k = acaso(4, 16)
+    g.beginPath()
+    for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / 170 + i) * k)
+    g.stroke()
+  }
+  g.fillStyle = '#0a0504'
+  for (let y = 0; y < h; y += 256) g.fillRect(0, y, w, 4)
+})
+madeira.wrapS = madeira.wrapT = T.RepeatWrapping
+madeira.repeat.set(3, 3)
+const mesa = new T.Mesh(new T.PlaneGeometry(34, 34), new T.MeshStandardMaterial({ map: madeira, roughness: 0.55 }))
+mesa.rotation.x = -PI / 2
+mesa.position.y = -0.03
+mesa.receiveShadow = true
+cena.add(mesa)
+
+const pelo = tela(512, 512, (g, w, h) => {
+  g.fillStyle = '#808080'
+  g.fillRect(0, 0, w, h)
+  g.filter = 'blur(26px)'
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = `rgba(${i % 2 ? '190,190,190' : '60,60,60'},.35)`
+    g.fillRect(acaso(0, w), acaso(0, h), acaso(20, 90), acaso(60, 220))
+  }
+  g.filter = 'none'
+  grao(g, w, h, 90000, (r) => `rgba(${r > 0.5 ? '255,255,255' : '0,0,0'},.22)`)
+})
+pelo.wrapS = pelo.wrapT = T.RepeatWrapping
+pelo.repeat.set(7, 7)
+const veludo = tela(2048, 2048, (g, w) => {
+  const m = w / 2, d = g.createRadialGradient(m, m, 80, m, m, m)
+  d.addColorStop(0, '#4a2a63')
+  d.addColorStop(1, '#241333')
+  g.fillStyle = d
+  g.fillRect(0, 0, w, w)
+  grao(g, w, w, 120000, (r) => `rgba(${r > 0.5 ? '190,140,230' : '10,4,16'},.10)`)
+  g.translate(m, m)
+  g.strokeStyle = g.fillStyle = '#c9a35a'
+  const anel = (r, l) => {
+    g.lineWidth = l
+    g.beginPath()
+    g.arc(0, 0, r, 0, PI * 2)
+    g.stroke()
+  }
+  anel(985, 9)
+  anel(962, 3)
+  anel(800, 3)
+  anel(790, 6)
+  g.font = '92px "Noto Sans Symbols 2","Segoe UI Symbol","Apple Symbols",serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  for (let i = 0; i < 12; i++) {
+    g.save()
+    g.rotate((i * PI) / 6)
+    g.fillText(String.fromCodePoint(0x2648 + i) + '\uFE0E', 0, -881)
+    g.rotate(PI / 12)
+    g.lineWidth = 3
+    g.beginPath()
+    g.moveTo(0, -800)
+    g.lineTo(0, -962)
+    g.stroke()
+    g.restore()
+  }
+  for (let i = 0; i < 72; i++) {
+    g.save()
+    g.rotate((i * PI) / 36)
+    g.fillRect(-2, -790, 4, i % 6 ? 18 : 40)
+    g.restore()
+  }
+})
+const pano = new T.Mesh(new T.CircleGeometry(5.3, 96), new T.MeshPhysicalMaterial({ map: veludo, bumpMap: pelo, bumpScale: 2.2, roughness: 1, sheen: 1, sheenColor: new T.Color('#9a62cf'), sheenRoughness: 0.45 }))
+pano.rotation.x = -PI / 2
+pano.receiveShadow = true
+cena.add(pano)
+
+const lua = new T.SpotLight('#ffe9cf', 95, 22, 0.62, 0.75, 1.9)
+lua.position.set(-1.6, 8.5, 2.6)
+lua.castShadow = true
+lua.shadow.mapSize.set(1024, 1024)
+lua.shadow.bias = -0.0006
+lua.shadow.normalBias = 0.01
+lua.shadow.radius = 5
+cena.add(lua, lua.target, new T.HemisphereLight('#8f7bb5', '#1a0f14', 0.55))
+
+const brilho = tela(128, 256, (g) => {
+  const d = g.createRadialGradient(64, 170, 2, 64, 170, 62)
+  d.addColorStop(0, 'rgba(255,250,225,1)')
+  d.addColorStop(0.25, 'rgba(255,196,96,.95)')
+  d.addColorStop(0.6, 'rgba(255,110,30,.35)')
+  d.addColorStop(1, 'rgba(255,80,0,0)')
+  g.setTransform(1, 0, 0, 1.6, 0, -100)
+  g.beginPath()
+  g.moveTo(64, 65)
+  g.bezierCurveTo(74, 120, 98, 150, 92, 182)
+  g.bezierCurveTo(86, 214, 42, 214, 36, 182)
+  g.bezierCurveTo(30, 150, 54, 120, 64, 65)
+  g.filter = 'blur(3px)'
+  g.fillStyle = d
+  g.fill()
+})
+const halo = tela(128, 128, (g) => {
+  const d = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+  d.addColorStop(0, 'rgba(255,170,80,.5)')
+  d.addColorStop(1, 'rgba(255,120,40,0)')
+  g.fillStyle = d
+  g.fillRect(0, 0, 128, 128)
+})
+const espirito = (map, sx, sy) => {
+  const s = new T.Sprite(new T.SpriteMaterial({ map, blending: T.AdditiveBlending, depthWrite: false, fog: false }))
+  s.scale.set(sx, sy, 1)
+  return s
+}
+const cera = new T.MeshPhysicalMaterial({ color: '#efe0c6', roughness: 0.5, sheen: 0.4, emissive: '#ff8a3a', emissiveIntensity: 0.14 })
+const latao = new T.MeshStandardMaterial({ color: '#c79a4b', metalness: 1, roughness: 0.28 })
+const chamas = []
+const vela = (alt, luz) => {
+  const g = new T.Group()
+  const perfil = [[0, 0], [0.26, 0], [0.26, alt * 0.9], [0.25, alt], [0.19, alt - 0.03], [0, alt - 0.06]].map(([x, y]) => new T.Vector2(x, y))
+  const corpo = new T.Mesh(new T.LatheGeometry(perfil, 28), cera)
+  const prato = new T.Mesh(new T.LatheGeometry([[0, 0], [0.5, 0], [0.62, 0.1], [0.59, 0.12], [0.46, 0.04], [0, 0.04]].map(([x, y]) => new T.Vector2(x, y)), 40), latao)
+  corpo.position.y = 0.04
+  corpo.castShadow = prato.castShadow = prato.receiveShadow = true
+  for (let i = 0; i < 5; i++) {
+    const p = new T.Mesh(new T.CapsuleGeometry(acaso(0.03, 0.05), acaso(0.1, alt * 0.45), 4, 8), cera), a = acaso(0, PI * 2)
+    p.position.set(Math.cos(a) * 0.255, alt * acaso(0.68, 0.84), Math.sin(a) * 0.255)
+    g.add(p)
+  }
+  const pavio = new T.Mesh(new T.CylinderGeometry(0.012, 0.014, 0.12, 6), new T.MeshBasicMaterial({ color: '#1a0f0a' }))
+  pavio.position.y = alt + 0.03
+  const f = espirito(brilho, 0.3, 0.62), h = espirito(halo, 2.3, 2.3)
+  f.position.y = alt + 0.26
+  h.position.y = alt + 0.2
+  g.add(corpo, prato, pavio, f, h)
+  let l
+  if (luz) {
+    l = new T.PointLight('#ff9a4a', 7, 9, 1.7)
+    l.position.y = alt + 0.5
+    g.add(l)
+  }
+  chamas.push({ f, h, l, s: Math.random() * 99 })
+  return g
+}
+const velas = [vela(1.25, true), vela(0.8), vela(1.05, true), vela(0.62)]
+cena.add(...velas)
+
+const cristal = new T.Group()
+const ametista = new T.MeshPhysicalMaterial({ color: '#8f4fd0', roughness: 0.12, metalness: 0.05, flatShading: true, clearcoat: 1, emissive: '#5a1fa0', emissiveIntensity: 0.25 })
+for (let i = 0; i < 9; i++) {
+  const h = acaso(0.3, 0.85), r = acaso(0.08, 0.15)
+  const m = new T.Mesh(new T.LatheGeometry([[0, 0], [r, 0.02], [r * 0.92, h * 0.76], [0, h]].map(([x, y]) => new T.Vector2(x, y)), 6), ametista)
+  m.position.set(acaso(-0.2, 0.2), 0, acaso(-0.2, 0.2))
+  m.rotation.set(acaso(-0.55, 0.55), acaso(0, 3), acaso(-0.55, 0.55))
+  m.castShadow = true
+  cristal.add(m)
+}
+cena.add(cristal)
+
+const po = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ map: halo, size: 0.07, color: '#ffd9a8', transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false }))
+const grãos = new Float32Array(270)
+for (let i = 0; i < 270; i += 3) grãos.set([acaso(-5, 5), acaso(0.3, 4), acaso(-4, 4)], i)
+po.geometry.setAttribute('position', new T.BufferAttribute(grãos, 3))
+cena.add(po)
+
+const forma = (() => {
+  const r = 0.055, x = W / 2, y = H / 2, s = new T.Shape()
+  s.moveTo(-x + r, -y)
+  s.lineTo(x - r, -y)
+  s.absarc(x - r, -y + r, r, -PI / 2, 0)
+  s.lineTo(x, y - r)
+  s.absarc(x - r, y - r, r, 0, PI / 2)
+  s.lineTo(-x + r, y)
+  s.absarc(-x + r, y - r, r, PI / 2, PI)
+  s.lineTo(-x, -y + r)
+  s.absarc(-x + r, -y + r, r, PI, PI * 1.5)
+  return s
+})()
+const gBorda = new T.ExtrudeGeometry(forma, { depth: E, bevelEnabled: false, curveSegments: 5 })
+gBorda.translate(0, 0, -E / 2)
+const gFace = new T.ShapeGeometry(forma, 5)
+const uv = gFace.attributes.uv, ps = gFace.attributes.position
+for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i) / W + 0.5, ps.getY(i) / H + 0.5)
+
+const verso = tela(512, 880, (g, w, h) => {
+  g.fillStyle = '#efe6da'
+  g.fillRect(0, 0, w, h)
+  g.fillStyle = '#1c1226'
+  g.fillRect(24, 24, w - 48, h - 48)
+  g.strokeStyle = g.fillStyle = '#C58BF2'
+  g.lineWidth = 4
+  g.strokeRect(42, 42, w - 84, h - 84)
+  g.lineWidth = 1.5
+  g.strokeRect(54, 54, w - 108, h - 108)
+  g.save()
+  g.beginPath()
+  g.rect(54, 54, w - 108, h - 108)
+  g.clip()
+  g.globalAlpha = 0.28
+  for (let y = 54; y < h; y += 44) for (let x = (y / 44) % 2 < 1 ? 54 : 76; x < w; x += 44) {
+    g.beginPath()
+    g.arc(x, y, 22, 0, PI * 2)
+    g.stroke()
+  }
+  g.restore()
+  const cx = w / 2, cy = h / 2
+  g.fillStyle = '#1c1226'
+  g.beginPath()
+  g.arc(cx, cy, 150, 0, PI * 2)
+  g.fill()
+  g.strokeStyle = '#A9C46C'
+  g.lineWidth = 4
+  g.stroke()
+  for (let i = 0; i < 24; i++) {
+    g.save()
+    g.translate(cx, cy)
+    g.rotate((i * PI) / 12)
+    g.fillStyle = i % 2 ? '#C58BF2' : '#A9C46C'
+    g.beginPath()
+    g.moveTo(-7, -72)
+    g.lineTo(7, -72)
+    g.lineTo(0, i % 2 ? -112 : -138)
+    g.fill()
+    g.restore()
+  }
+  g.fillStyle = '#F4ECE6'
+  g.beginPath()
+  g.arc(cx, cy, 56, 0, PI * 2)
+  g.fill()
+  g.fillStyle = '#1c1226'
+  g.beginPath()
+  g.arc(cx + 22, cy, 46, 0, PI * 2)
+  g.fill()
+})
+const mBorda = new T.MeshStandardMaterial({ color: '#e9ddcb', roughness: 0.8 })
+const mVerso = new T.MeshStandardMaterial({ map: verso, roughness: 0.42 })
+
+const carta = (dados, map) => {
+  const fora = new T.Group(), giro = new T.Group()
+  const mFrente = new T.MeshStandardMaterial({ map, roughness: 0.5 })
+  const borda = new T.Mesh(gBorda, mBorda), frente = new T.Mesh(gFace, mFrente), costas = new T.Mesh(gFace, mVerso)
+  frente.position.z = E / 2 + 0.0008
+  costas.position.z = -E / 2 - 0.0008
+  costas.rotation.y = PI
+  borda.castShadow = borda.receiveShadow = frente.receiveShadow = costas.receiveShadow = true
+  giro.add(borda, frente, costas)
+  giro.rotation.y = PI
+  fora.rotation.order = 'YXZ'
+  fora.rotation.x = -PI / 2
+  fora.add(giro)
+  cena.add(fora)
+  const c = { dados, fora, giro, borda }
+  borda.userData.c = c
+  return c
+}
+
+const fila = new Set()
+const suave = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
+const mexe = (dur, f, espera = 0) => new Promise((ok) => fila.add({ t: -espera, dur: calmo ? 0.01 : dur, f, ok }))
+const vai = (c, x, y, z, giroY, dur, espera, arco = 0, face) => {
+  const p = c.fora.position.clone(), r = c.fora.rotation.y, g = c.giro.rotation.y
+  c.alvo = [x, y, z, giroY]
+  let ini
+  return mexe(dur, (k) => {
+    ini ??= 1
+    c.fora.position.set(p.x + (x - p.x) * k, p.y + (y - p.y) * k + Math.sin(k * PI) * arco, p.z + (z - p.z) * k)
+    c.fora.rotation.y = r + (giroY - r) * k
+    if (face !== undefined) c.giro.rotation.y = g + (face - g) * k
+  }, espera)
+}
+
+let ac, mudo = false
+const chia = (dur = 0.09, freq = 2600, vol = 0.12, quando = 0) => {
+  if (mudo) return
+  ac ??= new (window.AudioContext || window.webkitAudioContext)()
+  ac.resume()
+  const n = ac.sampleRate * dur, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0)
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain()
+  s.buffer = b
+  f.type = 'bandpass'
+  f.frequency.value = freq * acaso(0.8, 1.2)
+  f.Q.value = 0.7
+  v.gain.value = vol
+  s.connect(f).connect(v).connect(ac.destination)
+  s.start(ac.currentTime + quando)
+}
+
+let cartas = [], fase = 'monte', escolhidas = [], viradas = 0, acesa, estreito = false
+const olho = { p: new T.Vector3(), a: new T.Vector3() }
+const mira = { p: new T.Vector3(), a: new T.Vector3() }
+const dedo = { x: 0, y: 0 }
+const dica = (t) => ($('dica').textContent = t)
+const casa = (i) => (estreito ? [(i - 1) * 1.14, -1.5] : [(i - 1) * 1.5, -1.25])
+const leque = (i, n) => {
+  const linhas = estreito ? 2 : 1, por = Math.ceil(n / linhas), l = Math.floor(i / por), k = (i % por) - (por - 1) / 2
+  const passo = estreito ? 0.225 : 0.3, curva = estreito ? 0.02 : 0.0095
+  return [k * passo, 0.02 + (i % por) * 0.0145 + l * 0.02, (estreito ? 0.7 + l * 1.2 : 1.45) + k * k * curva * 1.1, -k * curva * 2.4]
+}
+const enquadra = (perto) => {
+  const a = innerWidth / innerHeight, meio = estreito ? 2.15 : 3.7, tv = Math.tan((cam.fov * PI) / 360)
+  if (perto) {
+    const d = Math.max((estreito ? 1.72 : 2.5) / (tv * a), 1.95 / tv) + 0.4
+    mira.a.set(0, 0, estreito ? -0.4 : -0.7)
+    mira.p.set(0, d * 0.93, mira.a.z + d * 0.42)
+  } else {
+    const d = Math.max(meio / (tv * a), (estreito ? 3.4 : 2.95) / tv)
+    mira.a.set(0, 0, estreito ? 0.2 : 0.25)
+    mira.p.set(0, d * 0.86, mira.a.z + d * 0.52)
+  }
+}
+const arruma = () => {
+  const a = innerWidth / innerHeight
+  estreito = a < 0.9
+  R.setPixelRatio(Math.min(devicePixelRatio, 2))
+  R.setSize(innerWidth, innerHeight, false)
+  cam.aspect = a
+  cam.updateProjectionMatrix()
+  const x = estreito ? 1.55 : 3.6
+  velas[0].position.set(-x, 0, estreito ? -3.3 : -2.5)
+  velas[1].position.set(-x + (estreito ? 0.95 : -0.75), 0, estreito ? -3.9 : -1.4)
+  velas[2].position.set(x, 0, estreito ? -3.4 : -2.4)
+  velas[3].position.set(x + (estreito ? -0.95 : 0.85), 0, estreito ? -4 : -3.1)
+  cristal.position.set(estreito ? 0 : 3.9, 0, estreito ? -3.5 : -0.9)
+  enquadra(fase === 'fim' || fase === 'virar')
+  if (fase === 'leque') cartas.filter((c) => !escolhidas.includes(c)).forEach((c, i, l) => vai(c, ...leque(i, l.length), 0.4))
+  escolhidas.forEach((c, i) => vai(c, casa(i)[0], 0.03, casa(i)[1], 0, 0.4))
+}
+
+const embaralha = (l) => {
+  const r = new Uint32Array(l.length)
+  crypto.getRandomValues(r)
+  for (let i = l.length - 1; i > 0; i--) {
+    const j = r[i] % (i + 1)
+    ;[l[i], l[j]] = [l[j], l[i]]
+  }
+}
+const noMonte = (dur = 0.6, z = 0.4) => Promise.all(cartas.map((c, i) => vai(c, acaso(-0.012, 0.012), 0.02 + i * 0.0145, z, acaso(-0.02, 0.02), dur, i * 0.012, 0.25, PI)))
+
+const comeca = async () => {
+  if (fase === 'ocupado') return
+  const denovo = fase === 'fim'
+  fase = 'ocupado'
+  $('ir').hidden = $('auto').hidden = $('leitura').hidden = true
+  if (denovo) {
+    escolhidas = []
+    viradas = 0
+    enquadra(false)
+    chia(0.3, 1500, 0.1)
+    await noMonte()
+  }
+  dica('embaralhando')
+  for (let v = 0; v < 3; v++) {
+    const meio = cartas.length / 2
+    for (let i = 0; i < 11; i++) chia(0.05, 3200, 0.09, 0.32 + i * 0.026)
+    await Promise.all(cartas.map((c, i) => {
+      const lado = i < meio ? -1 : 1
+      return vai(c, lado * 0.74, 0.02 + (i % meio) * 0.0145, 0.4, lado * -0.1, 0.34, 0)
+    }))
+    embaralha(cartas)
+    await Promise.all(cartas.map((c, i) => vai(c, 0, 0.02 + i * 0.0145, 0.4, 0, 0.3, i * 0.017, 0.35)))
+  }
+  chia(0.45, 1400, 0.12)
+  await Promise.all(cartas.map((c, i) => vai(c, ...leque(i, cartas.length), 0.75, i * 0.022, 0.12)))
+  fase = 'leque'
+  dica('passe o dedo e escolha três')
+  $('auto').hidden = false
+}
+
+const escolhe = async (c) => {
+  if (fase !== 'leque' || escolhidas.includes(c)) return
+  acende()
+  const i = escolhidas.push(c) - 1
+  chia(0.14, 2200, 0.14)
+  if (i === 2) {
+    fase = 'ocupado'
+    $('auto').hidden = true
+  } else dica(i ? 'falta uma' : 'faltam duas')
+  await vai(c, casa(i)[0], 0.03, casa(i)[1], 0, 0.8, 0, 0.9)
+  if (i < 2) return
+  await Promise.all(cartas.filter((x) => !escolhidas.includes(x)).map((x, k) => vai(x, acaso(-0.01, 0.01), 0.02 + k * 0.0145, estreito ? 5.4 : 4.6, 0, 0.7, k * 0.012, 0.1)))
+  enquadra(true)
+  fase = 'virar'
+  dica('toque para virar')
+}
+
+const mostra = (i) => {
+  const [, nome, palavras, texto] = escolhidas[i].dados, s = $('leitura')
+  s.querySelector('small').textContent = CASAS[i]
+  s.querySelector('h2').textContent = nome
+  s.querySelector('p').textContent = `${palavras.join(', ')}. ${texto}`
+  s.hidden = false
+  s.scrollTop = 0
+}
+const vira = async (c) => {
+  const i = escolhidas.indexOf(c)
+  if (i < 0) return
+  if (c.aberta === viradaAtual) return mostra(i)
+  c.aberta = viradaAtual
+  chia(0.16, 1900, 0.16)
+  await vai(c, casa(i)[0], 0.03, casa(i)[1], 0, 0.95, 0, 0.95, 0)
+  chia(0.07, 700, 0.2)
+  mostra(i)
+  if (++viradas < 3) return
+  fase = 'fim'
+  dica('a carta é sua. a decisão também.')
+  viradaAtual++
+  escolhidas.forEach((x) => (x.aberta = viradaAtual))
+  $('ir').textContent = 'Tirar de novo'
+  $('ir').hidden = false
+}
+let viradaAtual = 1
+
+const raio = new T.Raycaster(), ponto = new T.Vector2()
+const alvo = (e) => {
+  ponto.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
+  raio.setFromCamera(ponto, cam)
+  return raio.intersectObjects(cartas.map((c) => c.borda), false)[0]?.object.userData.c
+}
+const acende = (c) => {
+  if (acesa === c) return
+  const antes = acesa
+  acesa = c
+  if (antes && !escolhidas.includes(antes)) vai(antes, ...antes.base, 0.18)
+  if (c) {
+    c.base = c.base && antes === c ? c.base : [...c.alvo]
+    const [x, y, z, g] = c.base
+    vai(c, x, y + 0.34, z - 0.2, g, 0.16)
+    chia(0.03, 3600, 0.05)
+  }
+}
+const sobre = (e) => {
+  dedo.x = (e.clientX / innerWidth) * 2 - 1
+  dedo.y = (e.clientY / innerHeight) * 2 - 1
+  if (fase !== 'leque') return
+  const c = alvo(e)
+  acende(c && !escolhidas.includes(c) ? c : undefined)
+}
+$('c').addEventListener('pointermove', sobre)
+$('c').addEventListener('pointerdown', (e) => {
+  $('c').setPointerCapture(e.pointerId)
+  sobre(e)
+})
+$('c').addEventListener('pointerup', (e) => {
+  if (fase === 'monte') return alvo(e) && comeca()
+  if (fase === 'leque') return acesa && escolhe(acesa)
+  const c = alvo(e)
+  if (c && (fase === 'virar' || fase === 'fim')) vira(c)
+})
+$('c').addEventListener('pointercancel', () => fase === 'leque' && acende())
+$('ir').onclick = comeca
+$('auto').onclick = async () => {
+  if (fase !== 'leque') return
+  $('auto').hidden = true
+  const livres = cartas.filter((c) => !escolhidas.includes(c))
+  embaralha(livres)
+  for (const c of livres.slice(0, 3 - escolhidas.length)) await escolhe(c)
+}
+$('som').onclick = () => {
+  mudo = !mudo
+  $('som').textContent = mudo ? 'sem som' : 'som'
+  $('som').setAttribute('aria-pressed', !mudo)
+}
+addEventListener('keydown', (e) => {
+  if (fase === 'virar' && (e.key === 'Enter' || e.key === ' ') && document.activeElement === document.body) vira(escolhidas[viradas])
+})
+addEventListener('resize', arruma)
+
+let antes = performance.now(), quadros = 0, soma = 0, escala = 1
+const quadro = (agora) => {
+  requestAnimationFrame(quadro)
+  const bruto = (agora - antes) / 1000, dt = Math.min(bruto, 0.05), s = agora / 1000
+  antes = agora
+  for (const m of fila) {
+    m.t += dt
+    if (m.t < 0) continue
+    const k = Math.min(m.t / m.dur, 1)
+    m.f(suave(k))
+    if (k === 1) {
+      fila.delete(m)
+      m.ok()
+    }
+  }
+  for (const c of chamas) {
+    const v = calmo ? 1 : 1 + Math.sin(s * 9 + c.s) * 0.05 + Math.sin(s * 23 + c.s * 3) * 0.04
+    c.f.scale.set(0.3 * (2 - v), 0.62 * v, 1)
+    c.f.position.x = calmo ? 0 : Math.sin(s * 3.1 + c.s) * 0.012
+    c.h.scale.setScalar(2.3 * v)
+    if (c.l) c.l.intensity = 7 * v * v
+  }
+  if (!calmo) {
+    po.rotation.y = s * 0.012
+    po.position.y = Math.sin(s * 0.25) * 0.15
+  }
+  const f = 1 - Math.exp(-dt * 3.2)
+  olho.p.lerp(mira.p, f)
+  olho.a.lerp(mira.a, f)
+  const p = calmo ? 0 : 0.28
+  cam.position.set(olho.p.x + dedo.x * p, olho.p.y, olho.p.z + dedo.y * p * 0.6)
+  cam.lookAt(olho.a)
+  R.render(cena, cam)
+  if (document.hidden || bruto > 0.5) return
+  soma += bruto
+  if (++quadros < 90) return
+  if (soma / quadros > 1 / 38 && escala > 0.55) {
+    escala *= 0.8
+    R.setPixelRatio(Math.min(devicePixelRatio, 2) * escala)
+    R.setSize(innerWidth, innerHeight, false)
+  }
+  quadros = soma = 0
+}
+
+const DADOS = await fetch('cartas.json').then((r) => r.json())
+let prontas = 0
+const lt = new T.TextureLoader()
+cartas = await Promise.all(DADOS.map(async (d) => {
+  const t = await lt.loadAsync(`cartas/${d[0]}.webp`)
+  t.colorSpace = T.SRGBColorSpace
+  t.anisotropy = 8
+  $('pct').textContent = `${Math.round((++prontas / DADOS.length) * 100)}%`
+  return carta(d, t)
+}))
+embaralha(cartas)
+cartas.forEach((c, i) => {
+  c.fora.position.set(acaso(-0.012, 0.012), 0.02 + i * 0.0145, 0.4)
+  c.fora.rotation.y = acaso(-0.02, 0.02)
+})
+arruma()
+olho.p.copy(mira.p).multiplyScalar(1.35)
+olho.a.copy(mira.a)
+requestAnimationFrame(quadro)
+$('carga').style.opacity = 0
+setTimeout(() => $('carga').remove(), 900)
+window.__mesa = { estado: () => ({ fase, escolhidas: escolhidas.length, viradas, chamadas: R.info.render.calls, tri: R.info.render.triangles }) }
+</script>
+</body>
+</html>

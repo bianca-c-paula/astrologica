@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Mesa de tarot 3D</title>
-<meta name="claude:search" content="Protótipo de uma mesa de tarot em 3D da Astrológica. A pessoa embaralha, passa o dedo pelo leque, escolhe três cartas Rider-Waite e vira cada uma sobre um tecido de veludo, à luz de velas.">
+<meta name="claude:search" content="Protótipo de uma mesa de tarot em 3D da Astrológica. A pessoa embaralha, passa o dedo pelo leque, escolhe três cartas Rider-Waite e vira cada uma sobre uma folha de zine colada com fita verde.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=UnifrakturCook:wght@700&family=Permanent+Marker&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:#0b080e;color:#F4ECE6;font:16px/1.5 "JetBrains Mono",monospace;overflow:hidden}
+body{margin:0;background:#1a1520;color:#F4ECE6;font:16px/1.5 "JetBrains Mono",monospace;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-header{position:fixed;inset:0 0 auto;padding:16px 18px 40px;background:linear-gradient(#0b080e99,#0b080e00);text-shadow:0 1px 3px #000,0 0 14px #000;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+header{position:fixed;inset:0 0 auto;padding:16px 18px 40px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
 h1{margin:0;font:700 clamp(30px,6vw,46px)/1 "UnifrakturCook",serif}
 #dica{margin:6px 0 0;font:400 clamp(17px,3vw,22px)/1.25 "Permanent Marker",cursive;color:#A9C46C}
-button{font:600 15px/1 "JetBrains Mono",monospace;min-height:46px;padding:0 20px;border:2px solid #C58BF2;background:#C58BF2;color:#15111A;cursor:pointer}
+button{font:600 15px/1 "JetBrains Mono",monospace;min-height:46px;padding:0 20px;transform:rotate(-1deg);border:2px solid #C58BF2;background:#C58BF2;color:#15111A;cursor:pointer}
 button.b{background:#15111acc;color:#F4ECE6;border-color:#A9C46C}
 button:focus-visible{outline:3px solid #F4ECE6;outline-offset:2px}
 button[hidden],section[hidden]{display:none}
@@ -23,11 +23,11 @@ button[hidden],section[hidden]{display:none}
 footer{position:fixed;inset:auto 0 0;padding:0 16px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}
 footer button,footer section{pointer-events:auto}
 #acoes{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-#leitura{width:min(620px,100%);max-height:36vh;overflow:auto;background:#F3EDE6;color:#15111A;padding:16px 18px;box-shadow:0 18px 50px #000a}
+#leitura{width:min(620px,100%);max-height:36vh;overflow:auto;background:#C58BF2;color:#15111A;padding:16px 18px;box-shadow:6px 6px 0 #15111A;transform:rotate(-.5deg)}
 #leitura h2{margin:0;font:700 30px/1.05 "UnifrakturCook",serif}
-#leitura small{color:#5E7A2A;font-size:13px;font-weight:600}
+#leitura small{color:#15111A;font-size:13px;font-weight:600}
 #leitura p{margin:8px 0 0;font-size:15px}
-#carga{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0b080e;transition:opacity .8s;padding:24px}
+#carga{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#1a1520;transition:opacity .8s;padding:24px}
 #carga b{font:700 38px/1 "UnifrakturCook",serif}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
@@ -39,7 +39,7 @@ footer button,footer section{pointer-events:auto}
 <section id="leitura" hidden aria-live="polite"><small></small><h2></h2><p></p></section>
 <div id="acoes"><button id="ir">Embaralhar</button><button id="auto" class="b" hidden>Escolher por mim</button></div>
 </footer>
-<div id="carga"><b>acendendo as velas</b><span id="pct">0%</span></div>
+<div id="carga"><b>cortando o baralho</b><span id="pct">0%</span></div>
 <script type="module">
 import * as T from 'three'
 
@@ -57,12 +57,9 @@ try {
 }
 R.shadowMap.enabled = true
 R.shadowMap.type = T.PCFSoftShadowMap
-R.toneMapping = T.NeutralToneMapping
-R.toneMappingExposure = 1.3
 
 const cena = new T.Scene()
-cena.background = new T.Color('#0b080e')
-cena.fog = new T.Fog('#0b080e', 9, 21)
+cena.background = new T.Color('#1a1520')
 const cam = new T.PerspectiveCamera(38, 1, 0.1, 60)
 
 const acaso = (a, b) => a + Math.random() * (b - a)
@@ -83,184 +80,141 @@ const grao = (g, w, h, n, cor) => {
   }
 }
 
-const reflexo = new T.Scene()
-;[['#ffb46b', 9, [-4, 2, 1]], ['#ffb46b', 7, [4, 2, 0]], ['#8a5cc9', 3, [0, 5, -4]], ['#2a2036', 1, [0, -3, 0]]].forEach(([cor, f, p]) => {
-  const m = new T.Mesh(new T.BoxGeometry(2, 2, 2), new T.MeshBasicMaterial({ color: new T.Color(cor).multiplyScalar(f) }))
-  m.position.set(...p)
-  reflexo.add(m)
-})
-const pm = new T.PMREMGenerator(R)
-cena.environment = pm.fromScene(reflexo, 0.05).texture
-cena.environmentIntensity = 0.35
+const LILAS = '#C58BF2', VERDE = '#A9C46C', CREME = '#F3EDE6', TINTA = '#15111A'
+await Promise.all(['700 40px UnifrakturCook', '40px "Permanent Marker"'].map((f) => document.fonts.load(f))).catch(() => {})
 
-const madeira = tela(1024, 1024, (g, w, h) => {
-  g.fillStyle = '#2a1812'
+const chao = tela(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#191420'
   g.fillRect(0, 0, w, h)
-  for (let i = 0; i < 420; i++) {
-    g.strokeStyle = `rgba(${i % 3 ? '12,6,4' : '110,66,40'},${acaso(0.05, 0.22)})`
-    g.lineWidth = acaso(0.5, 3)
-    const y = Math.random() * h, k = acaso(4, 16)
-    g.beginPath()
-    for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x / 170 + i) * k)
-    g.stroke()
-  }
-  g.fillStyle = '#0a0504'
-  for (let y = 0; y < h; y += 256) g.fillRect(0, y, w, 4)
+  grao(g, w, h, 60000, (r) => `rgba(${r > 0.5 ? '255,255,255' : '0,0,0'},.05)`)
 })
-madeira.wrapS = madeira.wrapT = T.RepeatWrapping
-madeira.repeat.set(3, 3)
-const mesa = new T.Mesh(new T.PlaneGeometry(34, 34), new T.MeshStandardMaterial({ map: madeira, roughness: 0.55 }))
+chao.wrapS = chao.wrapT = T.RepeatWrapping
+chao.repeat.set(6, 6)
+const mesa = new T.Mesh(new T.PlaneGeometry(34, 34), new T.MeshStandardMaterial({ map: chao, roughness: 0.95 }))
 mesa.rotation.x = -PI / 2
-mesa.position.y = -0.03
 mesa.receiveShadow = true
 cena.add(mesa)
 
-const pelo = tela(512, 512, (g, w, h) => {
-  g.fillStyle = '#808080'
-  g.fillRect(0, 0, w, h)
-  g.filter = 'blur(26px)'
-  for (let i = 0; i < 40; i++) {
-    g.fillStyle = `rgba(${i % 2 ? '190,190,190' : '60,60,60'},.35)`
-    g.fillRect(acaso(0, w), acaso(0, h), acaso(20, 90), acaso(60, 220))
-  }
-  g.filter = 'none'
-  grao(g, w, h, 90000, (r) => `rgba(${r > 0.5 ? '255,255,255' : '0,0,0'},.22)`)
-})
-pelo.wrapS = pelo.wrapT = T.RepeatWrapping
-pelo.repeat.set(7, 7)
-const veludo = tela(2048, 2048, (g, w) => {
-  const m = w / 2, d = g.createRadialGradient(m, m, 80, m, m, m)
-  d.addColorStop(0, '#4a2a63')
-  d.addColorStop(1, '#241333')
-  g.fillStyle = d
-  g.fillRect(0, 0, w, w)
-  grao(g, w, w, 120000, (r) => `rgba(${r > 0.5 ? '190,140,230' : '10,4,16'},.10)`)
-  g.translate(m, m)
-  g.strokeStyle = g.fillStyle = '#c9a35a'
-  const anel = (r, l) => {
-    g.lineWidth = l
-    g.beginPath()
-    g.arc(0, 0, r, 0, PI * 2)
-    g.stroke()
-  }
-  anel(985, 9)
-  anel(962, 3)
-  anel(800, 3)
-  anel(790, 6)
-  g.font = '92px "Noto Sans Symbols 2","Segoe UI Symbol","Apple Symbols",serif'
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  for (let i = 0; i < 12; i++) {
-    g.save()
-    g.rotate((i * PI) / 6)
-    g.fillText(String.fromCodePoint(0x2648 + i) + '\uFE0E', 0, -881)
-    g.rotate(PI / 12)
-    g.lineWidth = 3
-    g.beginPath()
-    g.moveTo(0, -800)
-    g.lineTo(0, -962)
-    g.stroke()
-    g.restore()
-  }
-  for (let i = 0; i < 72; i++) {
-    g.save()
-    g.rotate((i * PI) / 36)
-    g.fillRect(-2, -790, 4, i % 6 ? 18 : 40)
-    g.restore()
-  }
-})
-const pano = new T.Mesh(new T.CircleGeometry(5.3, 96), new T.MeshPhysicalMaterial({ map: veludo, bumpMap: pelo, bumpScale: 2.2, roughness: 1, sheen: 1, sheenColor: new T.Color('#9a62cf'), sheenRoughness: 0.45 }))
-pano.rotation.x = -PI / 2
-pano.receiveShadow = true
-cena.add(pano)
+const flash = new T.DirectionalLight('#ffffff', 1.75)
+flash.position.set(-3.2, 9, -2.4)
+flash.castShadow = true
+flash.shadow.mapSize.set(2048, 2048)
+Object.assign(flash.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 20 })
+flash.shadow.bias = -0.0005
+flash.shadow.normalBias = 0.01
+flash.shadow.radius = 2
+cena.add(flash, new T.HemisphereLight('#ffffff', '#8d8496', 1.15))
 
-const lua = new T.SpotLight('#ffe9cf', 95, 22, 0.62, 0.75, 1.9)
-lua.position.set(-1.6, 8.5, 2.6)
-lua.castShadow = true
-lua.shadow.mapSize.set(1024, 1024)
-lua.shadow.bias = -0.0006
-lua.shadow.normalBias = 0.01
-lua.shadow.radius = 5
-cena.add(lua, lua.target, new T.HemisphereLight('#8f7bb5', '#1a0f14', 0.55))
-
-const brilho = tela(128, 256, (g) => {
-  const d = g.createRadialGradient(64, 170, 2, 64, 170, 62)
-  d.addColorStop(0, 'rgba(255,250,225,1)')
-  d.addColorStop(0.25, 'rgba(255,196,96,.95)')
-  d.addColorStop(0.6, 'rgba(255,110,30,.35)')
-  d.addColorStop(1, 'rgba(255,80,0,0)')
-  g.setTransform(1, 0, 0, 1.6, 0, -100)
+const reticula = (g, x, y, w, h, cor, passo, forca) => {
+  g.fillStyle = cor
+  for (let j = 0; j * passo < h; j++) for (let i = 0; i * passo < w; i++) {
+    const r = passo * 0.62 * forca(i * passo / w, j * passo / h)
+    if (r < 0.4) continue
+    g.beginPath()
+    g.arc(x + (i + (j % 2) / 2) * passo, y + j * passo, r, 0, PI * 2)
+    g.fill()
+  }
+}
+const brilha = (g, x, y, r) => {
   g.beginPath()
-  g.moveTo(64, 65)
-  g.bezierCurveTo(74, 120, 98, 150, 92, 182)
-  g.bezierCurveTo(86, 214, 42, 214, 36, 182)
-  g.bezierCurveTo(30, 150, 54, 120, 64, 65)
-  g.filter = 'blur(3px)'
-  g.fillStyle = d
+  for (let i = 0; i < 4; i++) {
+    const a = (i * PI) / 2 - PI / 2, b = a + PI / 2
+    if (!i) g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r)
+    g.quadraticCurveTo(x + Math.cos(a + PI / 4) * r * 0.12, y + Math.sin(a + PI / 4) * r * 0.12, x + Math.cos(b) * r, y + Math.sin(b) * r)
+  }
   g.fill()
-})
-const halo = tela(128, 128, (g) => {
-  const d = g.createRadialGradient(64, 64, 0, 64, 64, 64)
-  d.addColorStop(0, 'rgba(255,170,80,.5)')
-  d.addColorStop(1, 'rgba(255,120,40,0)')
-  g.fillStyle = d
-  g.fillRect(0, 0, 128, 128)
-})
-const espirito = (map, sx, sy) => {
-  const s = new T.Sprite(new T.SpriteMaterial({ map, blending: T.AdditiveBlending, depthWrite: false, fog: false }))
-  s.scale.set(sx, sy, 1)
-  return s
 }
-const cera = new T.MeshPhysicalMaterial({ color: '#efe0c6', roughness: 0.5, sheen: 0.4, emissive: '#ff8a3a', emissiveIntensity: 0.14 })
-const latao = new T.MeshStandardMaterial({ color: '#c79a4b', metalness: 1, roughness: 0.28 })
-const chamas = []
-const vela = (alt, luz) => {
-  const g = new T.Group()
-  const perfil = [[0, 0], [0.26, 0], [0.26, alt * 0.9], [0.25, alt], [0.19, alt - 0.03], [0, alt - 0.06]].map(([x, y]) => new T.Vector2(x, y))
-  const corpo = new T.Mesh(new T.LatheGeometry(perfil, 28), cera)
-  const prato = new T.Mesh(new T.LatheGeometry([[0, 0], [0.5, 0], [0.62, 0.1], [0.59, 0.12], [0.46, 0.04], [0, 0.04]].map(([x, y]) => new T.Vector2(x, y)), 40), latao)
-  corpo.position.y = 0.04
-  corpo.castShadow = prato.castShadow = prato.receiveShadow = true
-  for (let i = 0; i < 5; i++) {
-    const p = new T.Mesh(new T.CapsuleGeometry(acaso(0.03, 0.05), acaso(0.1, alt * 0.45), 4, 8), cera), a = acaso(0, PI * 2)
-    p.position.set(Math.cos(a) * 0.255, alt * acaso(0.68, 0.84), Math.sin(a) * 0.255)
-    g.add(p)
-  }
-  const pavio = new T.Mesh(new T.CylinderGeometry(0.012, 0.014, 0.12, 6), new T.MeshBasicMaterial({ color: '#1a0f0a' }))
-  pavio.position.y = alt + 0.03
-  const f = espirito(brilho, 0.3, 0.62), h = espirito(halo, 2.3, 2.3)
-  f.position.y = alt + 0.26
-  h.position.y = alt + 0.2
-  g.add(corpo, prato, pavio, f, h)
-  let l
-  if (luz) {
-    l = new T.PointLight('#ff9a4a', 7, 9, 1.7)
-    l.position.y = alt + 0.5
-    g.add(l)
-  }
-  chamas.push({ f, h, l, s: Math.random() * 99 })
-  return g
-}
-const velas = [vela(1.25, true), vela(0.8), vela(1.05, true), vela(0.62)]
-cena.add(...velas)
 
-const cristal = new T.Group()
-const ametista = new T.MeshPhysicalMaterial({ color: '#8f4fd0', roughness: 0.12, metalness: 0.05, flatShading: true, clearcoat: 1, emissive: '#5a1fa0', emissiveIntensity: 0.25 })
-for (let i = 0; i < 9; i++) {
-  const h = acaso(0.3, 0.85), r = acaso(0.08, 0.15)
-  const m = new T.Mesh(new T.LatheGeometry([[0, 0], [r, 0.02], [r * 0.92, h * 0.76], [0, h]].map(([x, y]) => new T.Vector2(x, y)), 6), ametista)
-  m.position.set(acaso(-0.2, 0.2), 0, acaso(-0.2, 0.2))
-  m.rotation.set(acaso(-0.55, 0.55), acaso(0, 3), acaso(-0.55, 0.55))
-  m.castShadow = true
-  cristal.add(m)
+const deitado = (geo, mat) => {
+  const m = new T.Mesh(geo, mat)
+  m.rotation.order = 'YXZ'
+  m.rotation.x = -PI / 2
+  m.receiveShadow = true
+  cena.add(m)
+  return m
 }
-cena.add(cristal)
+const fita = (w = 0.62, h = 0.2) => {
+  const f = new T.Shape(), d = 7
+  f.moveTo(-w / 2, -h / 2)
+  f.lineTo(w / 2, -h / 2)
+  for (let i = 1; i <= d; i++) f.lineTo(w / 2 + (i % 2 ? 0.025 : 0), -h / 2 + (h * i) / d)
+  f.lineTo(-w / 2, h / 2)
+  for (let i = d - 1; i > 0; i--) f.lineTo(-w / 2 - (i % 2 ? 0.025 : 0), -h / 2 + (h * i) / d)
+  return deitado(new T.ShapeGeometry(f), new T.MeshStandardMaterial({ color: VERDE, transparent: true, opacity: 0.9, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }))
+}
 
-const po = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ map: halo, size: 0.07, color: '#ffd9a8', transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false }))
-const grãos = new Float32Array(270)
-for (let i = 0; i < 270; i += 3) grãos.set([acaso(-5, 5), acaso(0.3, 4), acaso(-4, 4)], i)
-po.geometry.setAttribute('position', new T.BufferAttribute(grãos, 3))
-cena.add(po)
+let folha, presas = []
+const papel = () => {
+  ;[folha, ...presas].forEach((m) => {
+    if (!m) return
+    cena.remove(m)
+    m.material.map?.dispose()
+    m.material.dispose()
+    m.geometry.dispose()
+  })
+  const lw = estreito ? 3.62 : 5, lh = estreito ? 2.62 : 2.62, px = 1800 / lw, z = casa(1)[1]
+  const contorno = new T.Shape(), n = 90, pts = []
+  ;[[-1, -1, 1, 0], [1, -1, 0, 1], [1, 1, -1, 0], [-1, 1, 0, -1]].forEach(([x, y, dx, dy], l) => {
+    for (let i = 0; i < n; i++) {
+      const t = (i / n) * 2, j = l === 0 ? acaso(-0.035, 0.02) + Math.sin(i / 7) * 0.02 : acaso(-0.004, 0.004)
+      pts.push(new T.Vector2(((x + dx * t) * lw) / 2 + (dx ? 0 : j), ((y + dy * t) * lh) / 2 + (dx ? j : 0)))
+    }
+  })
+  contorno.setFromPoints(pts)
+  const geo = new T.ExtrudeGeometry(contorno, { depth: 0.008, bevelEnabled: false })
+  const u = geo.attributes.uv, q = geo.attributes.position
+  for (let i = 0; i < u.count; i++) u.setXY(i, q.getX(i) / lw + 0.5, q.getY(i) / lh + 0.5)
+  folha = deitado(geo, new T.MeshStandardMaterial({ roughness: 0.95, map: tela(1800, Math.round(lh * px), (g, w, h) => {
+    g.fillStyle = CREME
+    g.fillRect(0, 0, w, h)
+    reticula(g, 0, 0, w, h, 'rgba(21,17,26,.16)', 15, (x, y) => Math.max(0, 0.75 - y * 2.4 + x * 0.25))
+    grao(g, w, h, 60000, (r) => `rgba(${r > 0.5 ? '255,255,255' : '90,70,60'},.12)`)
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    CASAS.forEach((nome, i) => {
+      const x = w / 2 + casa(i)[0] * px, y = h / 2 - 0.22 * px
+      g.save()
+      g.translate(x + 0.035 * px, y + 0.03 * px)
+      g.rotate([-0.035, 0.03, -0.02][i])
+      g.fillStyle = [LILAS, VERDE, TINTA][i]
+      g.fillRect((estreito ? -0.51 : -0.54) * px, -0.9 * px, (estreito ? 1.02 : 1.08) * px, 1.8 * px)
+      g.fillStyle = i === 2 ? CREME : TINTA
+      g.font = `700 ${1.15 * px}px UnifrakturCook, serif`
+      g.fillText(i + 1, 0, 0)
+      g.restore()
+      g.save()
+      g.translate(x, y + 1.16 * px)
+      g.rotate([-0.03, 0.02, -0.015][i])
+      g.fillStyle = TINTA
+      const linhas = estreito ? ['o que|ficou', 'o que está|vivo', 'o próximo|passo'][i].split('|') : [nome.toLowerCase()]
+      g.font = `${(estreito ? 0.15 : 0.155) * px}px "Permanent Marker", cursive`
+      linhas.forEach((t, k) => g.fillText(t, 0, k * 0.17 * px - (linhas.length - 1) * 0.04 * px))
+      g.restore()
+    })
+  }) }))
+  folha.position.set(0, 0.004, z + 0.22)
+  folha.castShadow = true
+  presas = [[-1, 0.7], [1, -0.7]].map(([l, r]) => {
+    const f = fita(0.8, 0.22)
+    f.position.set(l * (lw / 2 - 0.1), 0.016, z + 0.22 - lh / 2 + 0.1)
+    f.rotation.y = r
+    return f
+  })
+}
+const coladas = CASAS.map(() => {
+  const f = fita(0.5, 0.18)
+  f.visible = false
+  return f
+})
+const cola = (i) => {
+  const f = coladas[i], [x, z] = casa(i), r = [-0.12, 0.09, -0.06][i]
+  f.visible = true
+  f.rotation.y = r
+  return mexe(0.22, (k) => {
+    f.position.set(x, 0.045 + (1 - k) * 0.5, z - H / 2 + 0.02)
+    f.material.opacity = 0.9 * k
+  })
+}
 
 const forma = (() => {
   const r = 0.055, x = W / 2, y = H / 2, s = new T.Shape()
@@ -282,61 +236,28 @@ const uv = gFace.attributes.uv, ps = gFace.attributes.position
 for (let i = 0; i < uv.count; i++) uv.setXY(i, ps.getX(i) / W + 0.5, ps.getY(i) / H + 0.5)
 
 const verso = tela(512, 880, (g, w, h) => {
-  g.fillStyle = '#efe6da'
+  g.fillStyle = CREME
   g.fillRect(0, 0, w, h)
-  g.fillStyle = '#1c1226'
-  g.fillRect(24, 24, w - 48, h - 48)
-  g.strokeStyle = g.fillStyle = '#C58BF2'
-  g.lineWidth = 4
-  g.strokeRect(42, 42, w - 84, h - 84)
-  g.lineWidth = 1.5
-  g.strokeRect(54, 54, w - 108, h - 108)
+  g.fillStyle = LILAS
+  g.fillRect(26, 26, w - 52, h - 52)
   g.save()
   g.beginPath()
-  g.rect(54, 54, w - 108, h - 108)
+  g.rect(26, 26, w - 52, h - 52)
   g.clip()
-  g.globalAlpha = 0.28
-  for (let y = 54; y < h; y += 44) for (let x = (y / 44) % 2 < 1 ? 54 : 76; x < w; x += 44) {
-    g.beginPath()
-    g.arc(x, y, 22, 0, PI * 2)
-    g.stroke()
-  }
+  reticula(g, 26, 26, w, h, TINTA, 15, (x, y) => Math.max(0, Math.abs(y - 0.48) * 2.1 - 0.42))
   g.restore()
-  const cx = w / 2, cy = h / 2
-  g.fillStyle = '#1c1226'
-  g.beginPath()
-  g.arc(cx, cy, 150, 0, PI * 2)
-  g.fill()
-  g.strokeStyle = '#A9C46C'
-  g.lineWidth = 4
-  g.stroke()
-  for (let i = 0; i < 24; i++) {
-    g.save()
-    g.translate(cx, cy)
-    g.rotate((i * PI) / 12)
-    g.fillStyle = i % 2 ? '#C58BF2' : '#A9C46C'
-    g.beginPath()
-    g.moveTo(-7, -72)
-    g.lineTo(7, -72)
-    g.lineTo(0, i % 2 ? -112 : -138)
-    g.fill()
-    g.restore()
-  }
-  g.fillStyle = '#F4ECE6'
-  g.beginPath()
-  g.arc(cx, cy, 56, 0, PI * 2)
-  g.fill()
-  g.fillStyle = '#1c1226'
-  g.beginPath()
-  g.arc(cx + 22, cy, 46, 0, PI * 2)
-  g.fill()
+  g.fillStyle = TINTA
+  brilha(g, w / 2, h / 2, 170)
+  g.fillStyle = CREME
+  brilha(g, w / 2 + 108, h / 2 - 128, 52)
+  brilha(g, w / 2 - 104, h / 2 + 132, 38)
 })
 const mBorda = new T.MeshStandardMaterial({ color: '#e9ddcb', roughness: 0.8 })
-const mVerso = new T.MeshStandardMaterial({ map: verso, roughness: 0.42 })
+const mVerso = new T.MeshStandardMaterial({ map: verso, roughness: 0.9 })
 
 const carta = (dados, map) => {
   const fora = new T.Group(), giro = new T.Group()
-  const mFrente = new T.MeshStandardMaterial({ map, roughness: 0.5 })
+  const mFrente = new T.MeshStandardMaterial({ map, roughness: 0.8 })
   const borda = new T.Mesh(gBorda, mBorda), frente = new T.Mesh(gFace, mFrente), costas = new T.Mesh(gFace, mVerso)
   frente.position.z = E / 2 + 0.0008
   costas.position.z = -E / 2 - 0.0008
@@ -399,7 +320,7 @@ const leque = (i, n) => {
 const enquadra = (perto) => {
   const a = innerWidth / innerHeight, meio = estreito ? 2.15 : 3.7, tv = Math.tan((cam.fov * PI) / 360)
   if (perto) {
-    const d = Math.max((estreito ? 1.72 : 2.5) / (tv * a), 1.95 / tv) + 0.4
+    const d = Math.max((estreito ? 1.72 : 2.5) / (tv * a), 2.15 / tv) + 0.4
     mira.a.set(0, 0, estreito ? -0.4 : -0.7)
     mira.p.set(0, d * 0.93, mira.a.z + d * 0.42)
   } else {
@@ -410,20 +331,19 @@ const enquadra = (perto) => {
 }
 const arruma = () => {
   const a = innerWidth / innerHeight
+  const antes = folha && estreito
   estreito = a < 0.9
   R.setPixelRatio(Math.min(devicePixelRatio, 2))
   R.setSize(innerWidth, innerHeight, false)
   cam.aspect = a
   cam.updateProjectionMatrix()
-  const x = estreito ? 1.55 : 3.6
-  velas[0].position.set(-x, 0, estreito ? -3.3 : -2.5)
-  velas[1].position.set(-x + (estreito ? 0.95 : -0.75), 0, estreito ? -3.9 : -1.4)
-  velas[2].position.set(x, 0, estreito ? -3.4 : -2.4)
-  velas[3].position.set(x + (estreito ? -0.95 : 0.85), 0, estreito ? -4 : -3.1)
-  cristal.position.set(estreito ? 0 : 3.9, 0, estreito ? -3.5 : -0.9)
+  if (antes !== estreito || !folha) papel()
   enquadra(fase === 'fim' || fase === 'virar')
   if (fase === 'leque') cartas.filter((c) => !escolhidas.includes(c)).forEach((c, i, l) => vai(c, ...leque(i, l.length), 0.4))
-  escolhidas.forEach((c, i) => vai(c, casa(i)[0], 0.03, casa(i)[1], 0, 0.4))
+  escolhidas.forEach((c, i) => {
+    vai(c, casa(i)[0], 0.03, casa(i)[1], [0.02, -0.015, 0.03][i], 0.4)
+    if (coladas[i].visible) coladas[i].position.set(casa(i)[0], 0.045, casa(i)[1] - H / 2 + 0.02)
+  })
 }
 
 const embaralha = (l) => {
@@ -434,7 +354,7 @@ const embaralha = (l) => {
     ;[l[i], l[j]] = [l[j], l[i]]
   }
 }
-const noMonte = (dur = 0.6, z = 0.4) => Promise.all(cartas.map((c, i) => vai(c, acaso(-0.012, 0.012), 0.02 + i * 0.0145, z, acaso(-0.02, 0.02), dur, i * 0.012, 0.25, PI)))
+const noMonte = (dur = 0.6, z = 1.2) => Promise.all(cartas.map((c, i) => vai(c, acaso(-0.012, 0.012), 0.02 + i * 0.0145, z, acaso(-0.02, 0.02), dur, i * 0.012, 0.25, PI)))
 
 const comeca = async () => {
   if (fase === 'ocupado') return
@@ -444,6 +364,7 @@ const comeca = async () => {
   if (denovo) {
     escolhidas = []
     viradas = 0
+    coladas.forEach((f) => (f.visible = false))
     enquadra(false)
     chia(0.3, 1500, 0.1)
     await noMonte()
@@ -454,10 +375,10 @@ const comeca = async () => {
     for (let i = 0; i < 11; i++) chia(0.05, 3200, 0.09, 0.32 + i * 0.026)
     await Promise.all(cartas.map((c, i) => {
       const lado = i < meio ? -1 : 1
-      return vai(c, lado * 0.74, 0.02 + (i % meio) * 0.0145, 0.4, lado * -0.1, 0.34, 0)
+      return vai(c, lado * 0.74, 0.02 + (i % meio) * 0.0145, 1.2, lado * -0.1, 0.34, 0)
     }))
     embaralha(cartas)
-    await Promise.all(cartas.map((c, i) => vai(c, 0, 0.02 + i * 0.0145, 0.4, 0, 0.3, i * 0.017, 0.35)))
+    await Promise.all(cartas.map((c, i) => vai(c, 0, 0.02 + i * 0.0145, 1.2, 0, 0.3, i * 0.017, 0.35)))
   }
   chia(0.45, 1400, 0.12)
   await Promise.all(cartas.map((c, i) => vai(c, ...leque(i, cartas.length), 0.75, i * 0.022, 0.12)))
@@ -475,7 +396,7 @@ const escolhe = async (c) => {
     fase = 'ocupado'
     $('auto').hidden = true
   } else dica(i ? 'falta uma' : 'faltam duas')
-  await vai(c, casa(i)[0], 0.03, casa(i)[1], 0, 0.8, 0, 0.9)
+  await vai(c, casa(i)[0], 0.03, casa(i)[1], [0.02, -0.015, 0.03][i], 0.8, 0, 0.9)
   if (i < 2) return
   await Promise.all(cartas.filter((x) => !escolhidas.includes(x)).map((x, k) => vai(x, acaso(-0.01, 0.01), 0.02 + k * 0.0145, estreito ? 5.4 : 4.6, 0, 0.7, k * 0.012, 0.1)))
   enquadra(true)
@@ -497,8 +418,9 @@ const vira = async (c) => {
   if (c.aberta === viradaAtual) return mostra(i)
   c.aberta = viradaAtual
   chia(0.16, 1900, 0.16)
-  await vai(c, casa(i)[0], 0.03, casa(i)[1], 0, 0.95, 0, 0.95, 0)
+  await vai(c, casa(i)[0], 0.03, casa(i)[1], [0.02, -0.015, 0.03][i], 0.95, 0, 0.95, 0)
   chia(0.07, 700, 0.2)
+  cola(i)
   mostra(i)
   if (++viradas < 3) return
   fase = 'fim'
@@ -580,17 +502,6 @@ const quadro = (agora) => {
       m.ok()
     }
   }
-  for (const c of chamas) {
-    const v = calmo ? 1 : 1 + Math.sin(s * 9 + c.s) * 0.05 + Math.sin(s * 23 + c.s * 3) * 0.04
-    c.f.scale.set(0.3 * (2 - v), 0.62 * v, 1)
-    c.f.position.x = calmo ? 0 : Math.sin(s * 3.1 + c.s) * 0.012
-    c.h.scale.setScalar(2.3 * v)
-    if (c.l) c.l.intensity = 7 * v * v
-  }
-  if (!calmo) {
-    po.rotation.y = s * 0.012
-    po.position.y = Math.sin(s * 0.25) * 0.15
-  }
   const f = 1 - Math.exp(-dt * 3.2)
   olho.p.lerp(mira.p, f)
   olho.a.lerp(mira.a, f)
@@ -621,7 +532,7 @@ cartas = await Promise.all(DADOS.map(async (d) => {
 }))
 embaralha(cartas)
 cartas.forEach((c, i) => {
-  c.fora.position.set(acaso(-0.012, 0.012), 0.02 + i * 0.0145, 0.4)
+  c.fora.position.set(acaso(-0.012, 0.012), 0.02 + i * 0.0145, 1.2)
   c.fora.rotation.y = acaso(-0.02, 0.02)
 })
 arruma()

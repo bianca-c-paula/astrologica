@@ -1,0 +1,8 @@
+const { chromium } = require('playwright'), fs = require('fs'), R = '/home/user/mystic-oracle-space/', F = '/home/user/bianca-c-paula/astrologica-social/scripts/fontes/'
+const d = (f, m) => `data:${m};base64,` + fs.readFileSync(f).toString('base64'), c = k => d(R + `public/cartas/${k}.webp`, 'image/webp')
+;(async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1080, height: 1350 } }); p.on('pageerror', e => console.log(e.message))
+  const f = { Gotica: 'UnifrakturCook-Bold.ttf', Marcador: 'PermanentMarker-Regular.ttf', Inter: 'Inter-Medium.otf', Simbolos: 'DejaVuSans.ttf' }
+  await p.setContent(`<style>${Object.entries(f).map(([k, v]) => `@font-face{font-family:${k};src:url(${d(F + v, 'font/ttf')})}`).join('')}body{margin:0}</style><canvas width=1080 height=1350></canvas>`)
+  await p.addScriptTag({ content: fs.readFileSync('posts.js', 'utf8') })
+  await p.evaluate(async o => { await Promise.all(['Gotica', 'Marcador', 'Inter', 'Simbolos'].map(k => document.fonts.load(`${k === 'Gotica' ? 700 : 400} 50px ${k}`, 'a☿♑'))); for (const [k, v] of Object.entries(o)) { const i = new Image(); i.src = v; await i.decode(); I[k] = i } }, { astra: d(R + 'public/astra/astra-partes.webp', 'image/webp'), gorro: d('../natal/gorro.png', 'image/png'), torre: c('a-torre'), eremita: c('o-eremita'), roda: c('a-roda-da-fortuna'), sol: c('o-sol'), mundo: c('o-mundo') })
+  for (const k of await p.evaluate(() => lista)) { const u = await p.evaluate(k => { faz(k); return c.toDataURL('image/jpeg', .94) }, k); fs.writeFileSync(`o/${k}.jpg`, Buffer.from(u.split(',')[1], 'base64')) } await b.close() })()

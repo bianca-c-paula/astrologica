@@ -1,0 +1,7 @@
+const { chromium } = require('playwright'), fs = require('fs'), R = '/home/user/mystic-oracle-space/'
+const d = (f, m) => `data:${m};base64,` + fs.readFileSync(f).toString('base64'), [, , de, ate, passo, dir, qual] = process.argv
+;(async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1080, height: 1920 } }); p.on('pageerror', e => console.log(e.message))
+  await p.setContent(`<style>@font-face{font-family:Gotica;src:url(${d(R + 'scripts/og-fontes/UnifrakturCook-Bold.ttf', 'font/ttf')})}@font-face{font-family:Marcador;src:url(${d(R + 'scripts/og-fontes/PermanentMarker-Regular.ttf', 'font/ttf')})}body{margin:0}</style><canvas width=1080 height=1920></canvas>`)
+  await p.addScriptTag({ content: fs.readFileSync('cena.js', 'utf8') })
+  await p.evaluate(async o => { await Promise.all([document.fonts.load('700 50px Gotica'), document.fonts.load('50px Marcador')]); for (const [k, v] of Object.entries(o)) { const i = new Image(); i.src = v; await i.decode(); I[k] = i } }, { astra: d(R + 'public/astra/astra-partes.webp', 'image/webp'), gorro: d('../../natal/gorro.png', 'image/png') })
+  for (let n = +de; n < +ate; n += +passo) { const u = await p.evaluate(([t, q]) => { desenha(t, q); return c.toDataURL('image/jpeg', .94) }, [n / 30, qual]); fs.writeFileSync(`${dir}/${String(n).padStart(4, 0)}.jpg`, Buffer.from(u.split(',')[1], 'base64')) } await b.close() })()
